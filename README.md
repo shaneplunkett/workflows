@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   check:
-    uses: shaneplunkett/workflows/.github/workflows/check.yml@v4.0.1
+    uses: shaneplunkett/workflows/.github/workflows/check.yml@v4.1.0
     secrets:
       INPUTS_TOKEN: ${{ secrets.INPUTS_TOKEN }}
 ```
@@ -62,7 +62,7 @@ permissions:
 
 jobs:
   check:
-    uses: shaneplunkett/workflows/.github/workflows/check.yml@v4.0.1
+    uses: shaneplunkett/workflows/.github/workflows/check.yml@v4.1.0
     secrets:
       INPUTS_TOKEN: ${{ secrets.INPUTS_TOKEN }}
 ```
@@ -122,6 +122,34 @@ Inputs, all optional:
 - **`only`**, default empty. The flake inputs to update, space-separated.
   Empty updates every input.
 
+Outputs, both empty when nothing moved:
+
+- **`number`**. The pull request this run opened or refreshed.
+- **`head`**. The commit this run pushed as its head.
+
+A job that `needs` the update can act on exactly that pull request, without
+looking it up by branch name, which also matches a fork's branch:
+
+```yaml
+  automerge:
+    needs: update
+    if: needs.update.outputs.number != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          NUMBER: ${{ needs.update.outputs.number }}
+          HEAD: ${{ needs.update.outputs.head }}
+        run: gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --auto --rebase --match-head-commit "$HEAD"
+```
+
 A caller runs it on `schedule` or `workflow_dispatch`, with a
 `concurrency` group that cancels in progress, so a second run replaces the
 first rather than racing it to push. A second caller for a few inputs gives
@@ -143,7 +171,7 @@ permissions:
 
 jobs:
   update:
-    uses: shaneplunkett/workflows/.github/workflows/flake-update.yml@v4.0.1
+    uses: shaneplunkett/workflows/.github/workflows/flake-update.yml@v4.1.0
     with:
       notes: scripts/flake-update-notes.sh
     secrets:
