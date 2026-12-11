@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   check:
-    uses: shaneplunkett/workflows/.github/workflows/check.yml@v4.0.0
+    uses: shaneplunkett/workflows/.github/workflows/check.yml@v4.0.1
     secrets:
       INPUTS_TOKEN: ${{ secrets.INPUTS_TOKEN }}
 ```
@@ -62,7 +62,7 @@ permissions:
 
 jobs:
   check:
-    uses: shaneplunkett/workflows/.github/workflows/check.yml@v4.0.0
+    uses: shaneplunkett/workflows/.github/workflows/check.yml@v4.0.1
     secrets:
       INPUTS_TOKEN: ${{ secrets.INPUTS_TOKEN }}
 ```
@@ -103,6 +103,12 @@ and the lock file, and asks for a review, which the App can do and a pull
 request's own author can't. It builds nothing. A notes script that fails
 leaves a line pointing at the run in the description and fails the job.
 
+A later run refreshes the pull request the App already has open from that
+branch in the caller's repo, and no other. A fork's pull request from a
+branch of the same name is ignored. If someone else has opened one from the
+caller's own branch, the job fails without touching it, since GitHub allows
+one open pull request per branch and base: close theirs and run it again.
+
 Inputs, all optional:
 
 - **`title`**, default `flake.lock: update every input`. The pull request's
@@ -137,7 +143,7 @@ permissions:
 
 jobs:
   update:
-    uses: shaneplunkett/workflows/.github/workflows/flake-update.yml@v4.0.0
+    uses: shaneplunkett/workflows/.github/workflows/flake-update.yml@v4.0.1
     with:
       notes: scripts/flake-update-notes.sh
     secrets:

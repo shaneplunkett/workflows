@@ -1,12 +1,12 @@
 # `nix flake update` of every input, or just the ones named, on a hosted
 # runner. Pushes the bump first and opens a pull request for it as the
-# caller's GitHub App (or refreshes the open one), so the caller's pull
-# request checks run on its real head from the start, and the App can ask
-# the reviewer, which a pull request's own author can't. Then it fills the
-# description in with each moved input and the changelogs the caller's notes
-# script prints. It builds nothing. The caller owns the schedule and the
-# concurrency group, so a second run cancels the first rather than racing it
-# to push.
+# caller's GitHub App (or refreshes the one the App already has open), so the
+# caller's pull request checks run on its real head from the start, and the
+# App can ask the reviewer, which a pull request's own author can't. Then it
+# fills the description in with each moved input and the changelogs the
+# caller's notes script prints. It builds nothing. The caller owns the
+# schedule and the concurrency group, so a second run cancels the first
+# rather than racing it to push.
 on:
   workflow_call:
     inputs:
@@ -94,16 +94,25 @@ jobs:
         if: steps.update.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          AUTHOR: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
           basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git -c http.extraHeader="Authorization: Basic $basic" \
             push --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
 
           body="⏳ [Update run #$GITHUB_RUN_NUMBER]($RUN) is reading the changelogs. The input changes and changelogs appear here when it finishes."
-          number="$(gh pr list --head "$BRANCH" --base "$MAIN" --state open --json number --jq '.[0].number // empty')"
+          # Only the pull request the App opened from this repo's branch is
+          # refreshed. A branch name alone also matches a fork's branch, and
+          # anyone who can read the repo can open a pull request from a branch
+          # that's already here, so the lookup names the owner and checks both.
+          number="$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" -f base="$MAIN" -f state=open \
+            --jq '[.[] | select(.head.repo.id == .base.repo.id and .user.login == env.AUTHOR)][0].number // empty')"
           if [ -z "$number" ]; then
-            number="$(gh pr create --head "$BRANCH" --base "$MAIN" --title "$TITLE" --body "$body" \
-              | sed -E 's|.*/pull/([0-9]+)$|\1|')"
+            # Assigned on its own, so a failed create fails the step: a pipe
+            # would carry on with no number.
+            url="$(gh pr create --head "$BRANCH" --base "$MAIN" --title "$TITLE" --body "$body")"
+            number="${url##*/}"
             echo "Opened pull request #$number."
           else
             gh pr edit "$number" --title "$TITLE" --body "$body" > /dev/null
