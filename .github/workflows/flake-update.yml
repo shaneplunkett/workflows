@@ -39,11 +39,21 @@ on:
         required: true
       APP_PRIVATE_KEY:
         required: true
+    outputs:
+      number:
+        description: Number of the pull request this run opened or refreshed. Empty when nothing moved.
+        value: ${{ jobs.update.outputs.number }}
+      head:
+        description: Commit this run pushed as that pull request's head. Empty when nothing moved.
+        value: ${{ jobs.update.outputs.head }}
 
 jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      head: ${{ steps.pr.outputs.head }}
     env:
       BRANCH: ${{ inputs.branch }}
       REVIEWER: ${{ inputs.reviewer }}
@@ -119,6 +129,10 @@ jobs:
             echo "Refreshed pull request #$number."
           fi
           echo "NUMBER=$number" >> "$GITHUB_ENV"
+          # For the caller, so a later job can act on this pull request at
+          # this commit without looking it up again.
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: List the input changes
         if: steps.update.outputs.changed == 'true'
